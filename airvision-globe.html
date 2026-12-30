@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AirVision Globe</title>
+<meta name="claude:search" content="An interactive 3D globe with clouds and an ozone layer. Search a city to rotate and zoom to it, drag to spin, and toggle the layers. Dark space look with marigold controls.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:#120b1c;color:#eef1f5;font-family:system-ui,sans-serif;display:flex;flex-direction:column}
+header{padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:20px;margin:0;color:#eaa221}
+input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #6b5480;background:#241636;color:inherit}
+button{cursor:pointer}
+label{display:flex;gap:6px;align-items:center}
+#msg{padding:0 12px 8px;font-size:14px}
+#view{flex:1;min-height:320px;touch-action:none;overflow:hidden}
+</style>
+</head>
+<body>
+<header>
+<h1>AirVision Globe</h1>
+<input id="q" list="list" placeholder="Shehar ya lat, lon" aria-label="Jagah search karein">
+<datalist id="list"></datalist>
+<button id="go">Search</button>
+<button id="reset">Reset</button>
+<label><input type="checkbox" id="c" checked>Badal</label>
+<label><input type="checkbox" id="o" checked>Ozone</label>
+</header>
+<div id="msg" role="status">Badal aur ozone layer sirf visual hain, live data nahi.</div>
+<div id="view"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/datamaps/0.5.9/datamaps.world.min.js"></script>
+<script>
+const P="Patna,25.59,85.14;Delhi,28.61,77.21;Mumbai,19.08,72.88;Kolkata,22.57,88.36;Chennai,13.08,80.27;Bengaluru,12.97,77.59;Hyderabad,17.39,78.49;Ahmedabad,23.02,72.57;Pune,18.52,73.86;Jaipur,26.91,75.79;Lucknow,26.85,80.95;Kanpur,26.45,80.33;Varanasi,25.32,82.97;Gaya,24.80,85.00;Muzaffarpur,26.12,85.36;Bhagalpur,25.24,86.97;Ranchi,23.34,85.31;Bhopal,23.26,77.41;Indore,22.72,75.86;Nagpur,21.15,79.09;Raipur,21.25,81.63;Bhubaneswar,20.30,85.82;Guwahati,26.14,91.74;Shillong,25.58,91.89;Imphal,24.82,93.94;Aizawl,23.73,92.72;Agartala,23.83,91.29;Kohima,25.67,94.11;Itanagar,27.08,93.61;Gangtok,27.33,88.61;Dehradun,30.32,78.03;Shimla,31.10,77.17;Chandigarh,30.73,76.78;Amritsar,31.63,74.87;Srinagar,34.08,74.80;Jammu,32.73,74.86;Leh,34.15,77.58;Gandhinagar,23.22,72.65;Panaji,15.50,73.83;Kochi,9.93,76.27;Thiruvananthapuram,8.52,76.94;Visakhapatnam,17.69,83.22;Amaravati,16.54,80.52;London,51.51,-0.13;New York,40.71,-74.01;Tokyo,35.68,139.69;Beijing,39.90,116.41;Dubai,25.20,55.27;Paris,48.86,2.35;Sydney,-33.87,151.21;Cairo,30.04,31.24;Moscow,55.76,37.62;Kathmandu,27.72,85.32;Dhaka,23.81,90.41"
+.split(";").map(s=>{const [n,a,b]=s.split(",");return{n,lat:+a,lon:+b}});
+const $=id=>document.getElementById(id),R=Math.PI/180,view=$("view");
+P.forEach(p=>$("list").appendChild(new Option(p.n)));
+function canvas(){const c=document.createElement("canvas");c.width=2048;c.height=1024;return [c,c.getContext("2d")]}
+function earthMap(){
+ const [c,g]=canvas();g.fillStyle="#1c4f7c";g.fillRect(0,0,2048,1024);
+ try{
+  const t=Datamap.prototype.worldTopo,land=topojson.merge(t,t.objects.world.geometries);
+  g.fillStyle="#6f9e62";
+  land.coordinates.forEach(poly=>{g.beginPath();poly.forEach(r=>{r.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"]((x+180)*2048/360,(90-y)*1024/180));g.closePath()});g.fill("evenodd")});
+ }catch(e){$("msg").textContent="Zameen ka map load nahi hua, page dobara kholein."}
+ g.strokeStyle="rgba(255,255,255,.15)";
+ for(let x=0;x<=2048;x+=2048/12){g.beginPath();g.moveTo(x,0);g.lineTo(x,1024);g.stroke()}
+ for(let y=0;y<=1024;y+=1024/6){g.beginPath();g.moveTo(0,y);g.lineTo(2048,y);g.stroke()}
+ return c;
+}
+function cloudMap(){
+ const [c,g]=canvas();
+ for(let i=0;i<260;i++){const x=Math.random()*2048,y=120+Math.random()*784;
+  for(let j=0;j<18;j++){const px=x+(Math.random()-.5)*170,py=y+(Math.random()-.5)*55,r=10+Math.random()*32;
+   const q=g.createRadialGradient(px,py,0,px,py,r);q.addColorStop(0,"rgba(255,255,255,.16)");q.addColorStop(1,"rgba(255,255,255,0)");
+   g.fillStyle=q;g.fillRect(px-r,py-r,r*2,r*2)}}
+ return c;
+}
+try{
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,100),ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(ren.domElement);
+const sphere=(r,m)=>new THREE.Mesh(new THREE.SphereGeometry(r,64,48),m);
+const earth=sphere(1,new THREE.MeshPhongMaterial({map:new THREE.CanvasTexture(earthMap())}));
+const clouds=sphere(1.015,new THREE.MeshPhongMaterial({map:new THREE.CanvasTexture(cloudMap()),transparent:true,depthWrite:false}));
+const ozone=sphere(1.09,new THREE.MeshBasicMaterial({color:0x5fd0ff,transparent:true,opacity:.13,side:THREE.BackSide,depthWrite:false}));
+const pin=sphere(.012,new THREE.MeshBasicMaterial({color:0xffb21f}));pin.visible=false;
+earth.add(clouds,pin);scene.add(earth,ozone,new THREE.AmbientLight(0xffffff,.75));
+const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(3,2,4);scene.add(sun);
+let to={x:20*R,y:-170*R,d:3.4},drag=null,pinch=0,spin=true;
+earth.rotation.set(to.x,to.y,0);cam.position.z=to.d;
+const zoom=d=>to.d=Math.min(6,Math.max(1.35,d));
+function search(){
+ const v=$("q").value.trim(),m=v.match(/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/);
+ let p=m?{n:v,lat:+m[1],lon:+m[3]}:P.find(c=>c.n.toLowerCase()===v.toLowerCase())||(v&&P.find(c=>c.n.toLowerCase().startsWith(v.toLowerCase())));
+ if(!p||Math.abs(p.lat)>90||Math.abs(p.lon)>180){$("msg").textContent="Ye jagah list me nahi hai. Lat, lon likhein, jaise 25.59, 85.14";return}
+ spin=false;let y=-(p.lon+90)*R;y+=Math.round((earth.rotation.y-y)/(2*Math.PI))*2*Math.PI;
+ to={x:p.lat*R,y,d:1.7};
+ const a=(p.lon+180)*R,b=(90-p.lat)*R;
+ pin.position.set(-Math.cos(a)*Math.sin(b),Math.cos(b),Math.sin(a)*Math.sin(b)).multiplyScalar(1.02);pin.visible=true;
+ $("msg").textContent=p.n+" ("+p.lat+", "+p.lon+")";
+}
+$("go").onclick=search;
+$("q").onkeydown=e=>{if(e.key==="Enter")search()};
+$("reset").onclick=()=>{to={x:20*R,y:earth.rotation.y,d:3.4};spin=true;pin.visible=false;$("q").value=""};
+$("c").onchange=e=>clouds.visible=e.target.checked;
+$("o").onchange=e=>ozone.visible=e.target.checked;
+const pts=new Map();
+view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);drag=e;pinch=0;spin=false};
+view.onpointermove=e=>{
+ if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);
+ if(pts.size>1){const [a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch)zoom(to.d*pinch/d);pinch=d;return}
+ const s=.0025*to.d;to.y+=(e.clientX-drag.clientX)*s;to.x=Math.max(-1.5,Math.min(1.5,to.x+(e.clientY-drag.clientY)*s));drag=e};
+view.onpointerup=view.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0;drag=[...pts.values()][0]};
+view.onwheel=e=>{e.preventDefault();zoom(to.d*(e.deltaY>0?1.1:.9))};
+function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);ren.domElement.style.width=w+"px";ren.domElement.style.height=h+"px";cam.aspect=w/h;cam.fov=w<h?2*Math.atan(Math.tan(22.5*R)/(w/h))/R:45;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(view);size();
+const calm=matchMedia("(prefers-reduced-motion: reduce)");
+(function loop(){
+ requestAnimationFrame(loop);
+ if(spin&&!calm.matches)to.y+=.0015;
+ if(!calm.matches)clouds.rotation.y+=.0003;
+ const k=calm.matches?1:.07;
+ earth.rotation.x+=(to.x-earth.rotation.x)*k;earth.rotation.y+=(to.y-earth.rotation.y)*k;cam.position.z+=(to.d-cam.position.z)*k;
+ ren.render(scene,cam);
+})();
+}catch(e){$("msg").textContent="Is browser me 3D globe nahi chal paya."}
+</script>
+</body>
+</html>
